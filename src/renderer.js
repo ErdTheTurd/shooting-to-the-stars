@@ -65,7 +65,7 @@ export class Renderer {
   }
 
   /** Recolor sprite: map from base indices in spr to new indices via fn(baseIndex) */
-  spriteRecolor(spr, dx, dy, mapFn, flipX = false) {
+  spriteRecolor(spr, dx, dy, mapFn, flipX = false, scale = 1) {
     const { rows } = spr;
     const h = rows.length;
     const w = rows[0].length;
@@ -75,10 +75,20 @@ export class Renderer {
         const ci = rows[y][sx];
         if (ci > 0) {
           const nc = mapFn(ci);
-          if (nc > 0) this.px(dx + x, dy + y, nc);
+          if (nc > 0) {
+            if (scale === 1) this.px(dx + x, dy + y, nc);
+            else this.rect(dx + x * scale, dy + y * scale, scale, scale, nc);
+          }
         }
       }
     }
+  }
+
+  /** Centered scaled sprite */
+  spriteCentered(spr, cx, cy, mapFn, scale = 1, flipX = false) {
+    const w = spr.rows[0].length;
+    const h = spr.rows.length;
+    this.spriteRecolor(spr, (cx - (w * scale) / 2) | 0, (cy - (h * scale) / 2) | 0, mapFn, flipX, scale);
   }
 
   screenToGame(clientX, clientY) {

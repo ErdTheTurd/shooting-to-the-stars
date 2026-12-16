@@ -27,7 +27,7 @@ async function main() {
   await shot(page, 'character-creator.png');
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(2200);
   await shot(page, 'gameplay.png');
 
   await page.evaluate(() => window.__STS_DEBUG?.forceDie());

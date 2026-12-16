@@ -71,7 +71,7 @@ function loop(now) {
   }
 
   if (screen === 'creator') {
-    creator.draw(renderer, input);
+    creator.draw(renderer);
     if (!skipCreatorInput) {
       const next = creator.handle(input, 'title');
       if (next === 'play') goPlay();

@@ -1,6 +1,11 @@
-import { GW, GH } from './renderer.js';
 import { drawText, drawTextCentered } from './font.js';
-import { drawPilot, drawShip } from './sprites.js';
+import {
+  drawPilotPortrait,
+  drawShip,
+  OPTION_NAMES,
+  SHIP_H,
+  SHIP_W,
+} from './sprites.js';
 import { Starfield } from './stars.js';
 import { sfx } from './audio.js';
 import { defaultPilot, loadPilot, savePilot, loadBest, saveBest } from './storage.js';
@@ -21,12 +26,12 @@ export function drawTitle(r, t, blink) {
 }
 
 export const CREATOR_FIELDS = [
-  { key: 'body', label: 'BODY', max: 3 },
-  { key: 'helmet', label: 'HELMET', max: 3 },
-  { key: 'suit', label: 'SUIT', max: 4 },
-  { key: 'ship', label: 'HULL', max: 4 },
-  { key: 'visor', label: 'VISOR', max: 3 },
-  { key: 'trim', label: 'TRIM', max: 3 },
+  { key: 'body', label: 'BODY', max: 3, names: OPTION_NAMES.body },
+  { key: 'helmet', label: 'HELMET', max: 3, names: OPTION_NAMES.helmet },
+  { key: 'suit', label: 'SUIT', max: 4, names: OPTION_NAMES.suit },
+  { key: 'ship', label: 'HULL', max: 4, names: OPTION_NAMES.ship },
+  { key: 'visor', label: 'VISOR', max: 3, names: OPTION_NAMES.visor },
+  { key: 'trim', label: 'TRIM', max: 3, names: OPTION_NAMES.trim },
 ];
 
 export class CreatorScreen {
@@ -36,37 +41,64 @@ export class CreatorScreen {
     this.nameEdit = false;
   }
 
-  draw(r, input) {
+  draw(r) {
     starBg.update(0.1, performance.now() * 0.001);
     starBg.draw(r);
-    r.rect(8, 8, 120, 100, 1);
-    drawPilot(r, this.pilot, 48, 20);
-    drawText(r, 'PILOT', 48, 12, 8);
+    drawTextCentered(r, 'PILOT BAY', 8, 10, 2);
 
-    r.rect(260, 40, 110, 50, 1);
-    drawShip(r, this.pilot, 278, 52, (performance.now() / 120) | 0);
-    drawText(r, 'SHIP', 298, 44, 8);
+  const pilotPanel = { x: 10, y: 22, w: 128, h: 108 };
+    r.rect(pilotPanel.x, pilotPanel.y, pilotPanel.w, pilotPanel.h, 1);
+    r.rect(pilotPanel.x + 1, pilotPanel.y + 1, pilotPanel.w - 2, pilotPanel.h - 2, 2);
+    drawText(r, 'PILOT', pilotPanel.x + 6, pilotPanel.y + 4, 8);
+    drawPilotPortrait(
+      r,
+      this.pilot,
+      pilotPanel.x + pilotPanel.w / 2,
+      pilotPanel.y + 58,
+      3,
+    );
 
-    drawTextCentered(r, 'PILOT BAY', 14, 10, 2);
+    const shipPanel = { x: 248, y: 22, w: 126, h: 72 };
+    r.rect(shipPanel.x, shipPanel.y, shipPanel.w, shipPanel.h, 1);
+    r.rect(shipPanel.x + 1, shipPanel.y + 1, shipPanel.w - 2, shipPanel.h - 2, 2);
+    drawText(r, 'SHIP', shipPanel.x + 6, shipPanel.y + 4, 8);
+    const thrust = (performance.now() / 100) | 0;
+    drawShip(
+      r,
+      this.pilot,
+      shipPanel.x + (shipPanel.w - SHIP_W) / 2 - 8,
+      shipPanel.y + (shipPanel.h - SHIP_H) / 2 + 4,
+      thrust % 3,
+    );
 
-    let y = 118;
+    let y = 138;
     for (let i = 0; i < CREATOR_FIELDS.length; i++) {
       const f = CREATOR_FIELDS[i];
       const sel = i === this.field;
       const val = this.pilot[f.key];
       const col = sel ? 23 : 7;
-      drawText(r, sel ? '>' : ' ', 24, y, 23);
-      drawText(r, f.label, 36, y, col);
-      drawText(r, `${val + 1}/${f.max}`, 120, y, col);
-      y += 12;
+      const optName = f.names[val] ?? '?';
+      drawText(r, sel ? '>' : ' ', 18, y, 23);
+      drawText(r, f.label, 30, y, col);
+      drawText(r, optName, 108, y, sel ? 28 : 9);
+      y += 11;
     }
 
-    drawText(r, 'NAME', 24, y + 4, this.nameEdit ? 23 : 7);
+    const nameSel = this.field === CREATOR_FIELDS.length;
+    drawText(r, 'NAME', 18, y + 2, nameSel ? 23 : 7);
     const nm = this.pilot.name.toUpperCase().slice(0, 10);
-    drawText(r, nm + (this.nameEdit && (Date.now() / 400) % 1 > 0.5 ? '_' : ''), 80, y + 4, 10);
+    drawText(
+      r,
+      nm + (nameSel && (Date.now() / 400) % 1 > 0.5 ? '_' : ''),
+      72,
+      y + 2,
+      10,
+    );
 
-    drawTextCentered(r, 'UP DN SEL  LT RT CHG', 196, 6, 1);
-    drawTextCentered(r, 'ENTER LAUNCH  ESC BACK', 206, 6, 1);
+    drawText(r, 'UP/DN SELECT', 148, 138, 6);
+    drawText(r, 'LEFT/RIGHT CHANGE', 148, 149, 6);
+    drawText(r, 'ENTER LAUNCH', 148, 162, 9);
+    drawText(r, 'ESC BACK', 148, 173, 6);
 
     if (this.field === CREATOR_FIELDS.length) this.nameEdit = true;
   }
@@ -92,8 +124,6 @@ export class CreatorScreen {
         this.pilot[f.key] = (this.pilot[f.key] + 1) % f.max;
         sfx.select();
       }
-    } else if (this.nameEdit) {
-      // name typing handled in main via keydown for letters
     }
     if (input.pressed('Enter') || input.pressed('Space')) {
       if (!this.pilot.name.trim()) this.pilot.name = 'STELLAR';
@@ -140,5 +170,6 @@ export function drawGameOver(r, score, leg) {
   const best = saveBest(score);
   drawTextCentered(r, `BEST ${best}`, 150, 28, 1);
   drawTextCentered(r, 'ENTER RESTART', 175, 9, 1);
-  drawTextCentered(r, 'C CREATOR  ESC TITLE', 188, 6, 1);
+  drawTextCentered(r, 'C CREATOR', 190, 6, 1);
+  drawText(r, 'ESC TITLE', 300, 190, 6);
 }

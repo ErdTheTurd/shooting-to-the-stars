@@ -1,13 +1,13 @@
 import { GW, GH } from './renderer.js';
-import { HAZARD_SPRITES, drawShip } from './sprites.js';
+import { drawShip, drawPilotPortrait, SHIP_H } from './sprites.js';
 import { legDistance, destinationName } from './destinations.js';
 import { Starfield } from './stars.js';
 import { sfx } from './audio.js';
 import { drawText } from './font.js';
-import { drawPilot } from './sprites.js';
+import { drawHazard, hazardRadius } from './hazards-draw.js';
 
-const SHIP_X = 48;
-const SHIP_R = 6;
+const SHIP_X = 58;
+const SHIP_R = 11;
 
 export class Gameplay {
   constructor(pilot) {
@@ -38,6 +38,25 @@ export class Gameplay {
     this.nearMisses = 0;
     this.starfield = this.starfield || new Starfield();
     this.shake = 0;
+    this.seedInitialHazards();
+  }
+
+  seedInitialHazards() {
+    const types = ['asteroid', 'asteroid', 'comet', 'star', 'planet'];
+    for (let i = 0; i < 5; i++) {
+      const type = types[i % types.length];
+      this.hazards.push({
+        type,
+        x: 160 + i * 42 + Math.random() * 20,
+        y: 36 + (i * 31) % (GH - 72),
+        vx: (50 + Math.random() * 25) * (1 + this.leg * 0.2),
+        r: hazardRadius(type),
+        tailPhase: Math.random() * 6,
+        phase: Math.random() * 6.28,
+        bandPhase: Math.random() * 4,
+        nearMissed: false,
+      });
+    }
   }
 
   nextLeg() {
@@ -56,23 +75,21 @@ export class Gameplay {
     if (this.legDone) return 'legComplete';
 
     const axis = input.axis();
-    let targetY = this.shipY;
     if (axis.ax || axis.ay) {
       const sp = 95;
       this.shipVY += axis.ay * sp * dt;
     } else {
       const g = input.pointer;
-      targetY = g.y;
-      const diff = targetY - this.shipY;
+      const diff = g.y - this.shipY;
       this.shipVY += diff * 10 * dt;
     }
     this.shipVY *= 0.88;
     this.shipY += this.shipVY * dt;
-    this.shipY = Math.max(16, Math.min(GH - 16, this.shipY));
+    this.shipY = Math.max(20, Math.min(GH - 20, this.shipY));
 
     const moving = Math.abs(this.shipVY) > 8 || axis.ay;
     this.thrustT += dt * (moving ? 14 : 6);
-    if (moving && Math.random() < 0.3) sfx.thrust();
+    if (moving && Math.random() < 0.25) sfx.thrust();
 
     this.progress += this.speed * 60 * dt;
     this.totalScore += (this.speed * dt * 2) | 0;
@@ -82,25 +99,28 @@ export class Gameplay {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnHazard(difficulty);
-      this.spawnT = 0.45 / difficulty + Math.random() * 0.5;
+      this.spawnT = 0.35 / difficulty + Math.random() * 0.45;
     }
 
+    const t = performance.now() * 0.001;
     for (const h of this.hazards) {
       h.x -= h.vx * dt;
-      if (h.type === 'comet') h.tailPhase += dt * 20;
+      if (h.type === 'comet') h.tailPhase += dt * 22;
+      if (h.type === 'planet') h.bandPhase += dt * 0.5;
+      if (h.type === 'star') h.phase += dt;
     }
-  this.hazards = this.hazards.filter((h) => h.x > -30);
+    this.hazards = this.hazards.filter((h) => h.x > -40);
 
     for (const h of this.hazards) {
       const dx = SHIP_X - h.x;
       const dy = this.shipY - h.y;
       const dist = Math.hypot(dx, dy);
-      const hitDist = SHIP_R + h.r - 2;
+      const hitDist = SHIP_R + h.r - 3;
       if (dist < hitDist) {
         this.die();
         break;
       }
-      if (!h.nearMissed && h.x < SHIP_X - 4 && dist < hitDist + 14) {
+      if (!h.nearMissed && h.x < SHIP_X - 6 && dist < hitDist + 18) {
         h.nearMissed = true;
         this.nearMisses++;
         this.totalScore += 50;
@@ -122,19 +142,19 @@ export class Gameplay {
   }
 
   spawnHazard(difficulty) {
-    const types = ['asteroid', 'asteroid', 'comet', 'star', 'planet'];
-    let type = types[(Math.random() * types.length) | 0];
-    if (this.leg < 1 && type === 'planet') type = 'asteroid';
-    const spr = HAZARD_SPRITES[type];
-    const y = 20 + Math.random() * (GH - 40);
+    const types = ['asteroid', 'asteroid', 'comet', 'star', 'planet', 'asteroid'];
+    const type = types[(Math.random() * types.length) | 0];
+    const y = 24 + Math.random() * (GH - 48);
     this.hazards.push({
       type,
-      x: GW + 20 + Math.random() * 40,
+      x: GW + 24 + Math.random() * 50,
       y,
-      vx: (55 + Math.random() * 40) * difficulty,
-      r: spr.r,
-      tailPhase: 0,
-      rot: Math.random() * 6.28,
+      vx: (58 + Math.random() * 45) * difficulty,
+      r: hazardRadius(type),
+      tailPhase: Math.random() * 6,
+      phase: Math.random() * 6.28,
+      bandPhase: Math.random() * 4,
+      nearMissed: false,
     });
   }
 
@@ -151,20 +171,8 @@ export class Gameplay {
     const prog = Math.min(1, this.progress / this.dist);
     this.starfield.drawPlanet(r, prog, this.leg);
 
-    for (const h of this.hazards) {
-      const spr = HAZARD_SPRITES[h.type];
-      const ox = (h.x | 0) - ((spr.rows[0].length / 2) | 0);
-      const oy = (h.y | 0) - ((spr.rows.length / 2) | 0);
-      r.sprite(spr, ox, oy);
-      if (h.type === 'comet') {
-        for (let i = 1; i < 5; i++) {
-          const tx = ox - i * 3 - ((Math.sin(h.tailPhase + i) * 2) | 0);
-          const ty = oy + 2 + (i % 2);
-          r.px(tx, ty, 15 - i > 9 ? 9 : 8);
-          r.px(tx, ty + 1, 7);
-        }
-      }
-    }
+    const time = t * 0.001;
+    for (const h of this.hazards) drawHazard(r, h, time);
 
     let shakeX = 0;
     let shakeY = 0;
@@ -173,22 +181,25 @@ export class Gameplay {
       shakeY = ((Math.random() - 0.5) * 6) | 0;
     }
 
+    const shipDy = (this.shipY | 0) - (SHIP_H >> 1) + shakeY;
+    const shipDx = SHIP_X - 10 + shakeX;
+
     if (this.alive) {
       const frame = (this.thrustT | 0) % 3;
-      drawShip(r, this.pilot, SHIP_X + shakeX - 4, (this.shipY | 0) + shakeY - 4, frame);
+      drawShip(r, this.pilot, shipDx, shipDy, frame);
     } else if (this.explosion) {
       const ex = this.explosion;
       const f = 1 - ex.t / 0.8;
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + f * 2;
-        const rad = f * 20;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + f * 2;
+        const rad = f * 28;
         r.px(
           (ex.x + Math.cos(a) * rad) | 0,
           (ex.y + Math.sin(a) * rad) | 0,
           [14, 15, 19, 23][i % 4],
         );
       }
-      r.rect(ex.x - 2, ex.y - 2, 5, 5, 15);
+      r.rect(ex.x - 3, ex.y - 3, 7, 7, 15);
     }
 
     if (this.nearMissFlash > 0) {
@@ -197,17 +208,17 @@ export class Gameplay {
     }
     if (this.hitFlash > 0) r.rect(0, 0, GW, GH, 14);
 
-    drawPilot(r, this.pilot, 4, 4);
-    r.rect(4, 22, 40, 1, 5);
-    r.rect(4, 23, 38, 8, 1);
-    drawText(r, this.pilot.name.slice(0, 8), 6, 25, 9, 1);
+    r.rect(2, 2, 44, 40, 1);
+    r.rect(3, 3, 42, 38, 2);
+    drawPilotPortrait(r, this.pilot, 24, 24, 1);
+    drawText(r, this.pilot.name.slice(0, 8), 50, 8, 9, 1);
 
-    const barW = 200;
-    r.rect(90, 6, barW, 5, 1);
-    r.rect(90, 6, (barW * prog) | 0, 5, 28);
-    drawText(r, destinationName(this.leg).slice(0, 14), 92, 14, 8, 1);
+    const barW = 190;
+    r.rect(96, 6, barW, 6, 1);
+    r.rect(97, 7, ((barW - 2) * prog) | 0, 4, 28);
+    drawText(r, destinationName(this.leg).slice(0, 14), 98, 15, 8, 1);
 
-    drawText(r, `SCORE ${this.totalScore | 0}`, GW - 92, 6, 10, 1);
-    drawText(r, `LEG ${this.leg + 1}`, GW - 52, 14, 7, 1);
+    drawText(r, `SCORE ${this.totalScore | 0}`, GW - 88, 6, 10, 1);
+    drawText(r, `LEG ${this.leg + 1}`, GW - 48, 15, 7, 1);
   }
 }
