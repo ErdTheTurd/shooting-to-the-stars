@@ -5,6 +5,15 @@ import { drawTextCentered } from './font.js';
 import { drawTitle, CreatorScreen, drawLegComplete, drawGameOver } from './screens.js';
 import { Gameplay } from './gameplay.js';
 import { loadPilot } from './storage.js';
+import {
+  loadDiffIndex,
+  saveDiffIndex,
+  clampDiffIndex,
+  pointerOnSlider,
+  indexFromPointerX,
+  DIFF_LEVELS,
+  diffLabel,
+} from './difficulty.js';
 
 const canvas = document.getElementById('game');
 const renderer = new Renderer(canvas);
@@ -19,6 +28,8 @@ let legScore = 0;
 let fade = 0;
 let fadeDir = 0;
 let pendingScreen = null;
+let diffIndex = loadDiffIndex();
+let sliderDragging = false;
 
 window.addEventListener('keydown', (e) => {
   resumeAudio();
@@ -29,7 +40,7 @@ function goPlay() {
   const pilot = loadPilot() || creator.pilot;
   if (!pilot.name?.trim()) pilot.name = 'STELLAR';
   creator.pilot = pilot;
-  gameplay = new Gameplay(pilot);
+  gameplay = new Gameplay(pilot, diffIndex);
   screen = 'play';
 }
 
@@ -37,6 +48,33 @@ function transitionTo(next) {
   if (fadeDir !== 0) return;
   fadeDir = 1;
   pendingScreen = next;
+}
+
+function setDiff(i) {
+  const next = clampDiffIndex(i);
+  if (next !== diffIndex) {
+    diffIndex = saveDiffIndex(next);
+    sfx.select();
+  }
+}
+
+function handleTitleSlider() {
+  if (input.pressed('ArrowLeft') || input.pressed('KeyA')) {
+    setDiff(diffIndex - 1);
+  }
+  if (input.pressed('ArrowRight') || input.pressed('KeyD')) {
+    setDiff(diffIndex + 1);
+  }
+
+  const g = input.pointer;
+  if (input.pressed('Pointer') && pointerOnSlider(g.x, g.y)) {
+    sliderDragging = true;
+    setDiff(indexFromPointerX(g.x));
+  }
+  if (sliderDragging && input.pointer.down) {
+    setDiff(indexFromPointerX(g.x));
+  }
+  if (!input.pointer.down) sliderDragging = false;
 }
 
 function loop(now) {
@@ -64,10 +102,11 @@ function loop(now) {
   if (screen === 'title') {
     titleT += dt;
     titleBlink = (titleT * 1.8) % 2 < 1.4;
-    drawTitle(renderer, titleT, titleBlink, 1 - fade);
+    handleTitleSlider();
+    drawTitle(renderer, titleT, titleBlink, 1 - fade, diffIndex);
     const hasPilot = !!loadPilot();
     if (hasPilot) {
-      drawTextCentered(renderer, 'P PLAY  E EDIT PILOT', 152, 9, 1);
+      drawTextCentered(renderer, 'P PLAY  E EDIT PILOT', 116, 9, 1);
       if (input.pressed('KeyP')) {
         sfx.start();
         transitionTo('play');
@@ -77,6 +116,7 @@ function loop(now) {
         sfx.ui();
       }
     }
+    /* Enter starts; pointer on slider only adjusts difficulty */
     if (input.pressed('Enter') || input.pressed('Space')) {
       resumeAudio();
       if (hasPilot) {
@@ -88,12 +128,18 @@ function loop(now) {
         sfx.ui();
       }
     }
-    if (!hasPilot && input.pressed('Pointer')) {
+    if (
+      !hasPilot &&
+      input.pressed('Pointer') &&
+      !pointerOnSlider(input.pointer.x, input.pointer.y)
+    ) {
       resumeAudio();
       skipCreatorInput = true;
       transitionTo('creator');
       sfx.ui();
     }
+  } else {
+    sliderDragging = false;
   }
 
   if (screen === 'creator') {
@@ -128,7 +174,8 @@ function loop(now) {
   }
 
   if (screen === 'gameOver') {
-    drawGameOver(renderer, legScore, gameplay?.leg ?? 0);
+    const dId = gameplay?.diff?.id || diffLabel(diffIndex);
+    drawGameOver(renderer, legScore, gameplay?.leg ?? 0, dId);
     if (input.pressed('Enter') || input.pressed('Space') || input.pressed('Pointer')) {
       sfx.start();
       goPlay();
@@ -170,6 +217,12 @@ if (import.meta.env.DEV) {
     },
     invuln(on = true) {
       if (gameplay) gameplay._debugInvuln = on;
+    },
+    setDiff(i) {
+      setDiff(i);
+    },
+    getDiff() {
+      return DIFF_LEVELS[diffIndex];
     },
   };
 }

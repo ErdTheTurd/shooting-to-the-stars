@@ -20,7 +20,12 @@ async function main() {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForSelector('#game');
+  await page.waitForTimeout(400);
+  /* show EASY default, then nudge to NORMAL for a clear mid-slider shot */
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
   await shot(page, 'title-screen.png');
+  await shot(page, 'difficulty-slider.png');
 
   await page.keyboard.press('Enter');
   await page.waitForTimeout(800);
