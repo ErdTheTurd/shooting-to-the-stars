@@ -16,6 +16,9 @@ let gameplay = null;
 let titleBlink = true;
 let titleT = 0;
 let legScore = 0;
+let fade = 0;
+let fadeDir = 0;
+let pendingScreen = null;
 
 window.addEventListener('keydown', (e) => {
   resumeAudio();
@@ -30,52 +33,76 @@ function goPlay() {
   screen = 'play';
 }
 
+function transitionTo(next) {
+  if (fadeDir !== 0) return;
+  fadeDir = 1;
+  pendingScreen = next;
+}
+
 function loop(now) {
   const dt = Math.min(0.05, (now - (loop.last || now)) / 1000);
   loop.last = now;
   let skipCreatorInput = false;
+
+  if (fadeDir !== 0) {
+    fade += fadeDir * dt * 4;
+    if (fadeDir > 0 && fade >= 1) {
+      fade = 1;
+      fadeDir = -1;
+      if (pendingScreen === 'play') goPlay();
+      else if (pendingScreen) screen = pendingScreen;
+      pendingScreen = null;
+    }
+    if (fadeDir < 0 && fade <= 0) {
+      fade = 0;
+      fadeDir = 0;
+    }
+  }
 
   renderer.begin();
 
   if (screen === 'title') {
     titleT += dt;
     titleBlink = (titleT * 1.8) % 2 < 1.4;
-    drawTitle(renderer, titleT, titleBlink);
+    drawTitle(renderer, titleT, titleBlink, 1 - fade);
     const hasPilot = !!loadPilot();
     if (hasPilot) {
       drawTextCentered(renderer, 'P PLAY  E EDIT PILOT', 152, 9, 1);
       if (input.pressed('KeyP')) {
         sfx.start();
-        goPlay();
+        transitionTo('play');
       }
       if (input.pressed('KeyE')) {
-        screen = 'creator';
+        transitionTo('creator');
         sfx.ui();
       }
     }
     if (input.pressed('Enter') || input.pressed('Space')) {
       resumeAudio();
-      if (hasPilot) goPlay();
-      else {
-        screen = 'creator';
+      if (hasPilot) {
+        sfx.start();
+        transitionTo('play');
+      } else {
         skipCreatorInput = true;
+        transitionTo('creator');
         sfx.ui();
       }
     }
     if (!hasPilot && input.pressed('Pointer')) {
       resumeAudio();
-      screen = 'creator';
       skipCreatorInput = true;
+      transitionTo('creator');
       sfx.ui();
     }
   }
 
   if (screen === 'creator') {
     creator.draw(renderer);
-    if (!skipCreatorInput) {
+    if (!skipCreatorInput && fadeDir === 0) {
       const next = creator.handle(input, 'title');
-      if (next === 'play') goPlay();
-      else if (next) screen = next;
+      if (next === 'play') {
+        transitionTo('play');
+      } else if (next) transitionTo(next);
     }
   }
 
@@ -92,7 +119,7 @@ function loop(now) {
   }
 
   if (screen === 'legComplete' && gameplay) {
-    drawLegComplete(renderer, gameplay.leg, legScore);
+    drawLegComplete(renderer, gameplay.leg, legScore, gameplay.arrivalAnim || 1);
     if (input.pressed('Enter') || input.pressed('Space') || input.pressed('Pointer')) {
       sfx.start();
       gameplay.nextLeg();
@@ -107,12 +134,21 @@ function loop(now) {
       goPlay();
     }
     if (input.pressed('KeyC')) {
-      screen = 'creator';
+      transitionTo('creator');
       sfx.ui();
     }
     if (input.pressed('Escape')) {
-      screen = 'title';
+      transitionTo('title');
       sfx.ui();
+    }
+  }
+
+  if (fade > 0) {
+    const steps = Math.ceil(fade * 6);
+    for (let y = 0; y < 216; y += 2) {
+      for (let x = (y + steps) % 4; x < 384; x += 4) {
+        if ((x + y) % Math.max(1, 5 - steps) === 0) renderer.px(x, y, 0);
+      }
     }
   }
 
