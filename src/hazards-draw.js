@@ -1,43 +1,59 @@
-/** Large readable hazards — drawn with hand-placed pixels + light animation */
+/** Large readable hazards — lumpy asteroids, chunky comets, banded planets */
 
-const ASTEROID = {
-  rows: [
-    [0, 0, 0, 3, 3, 3, 43, 43, 3, 0, 0, 0, 0],
-    [0, 0, 3, 43, 44, 44, 44, 43, 43, 3, 0, 0, 0],
-    [0, 3, 43, 44, 42, 42, 44, 44, 43, 43, 3, 0, 0],
-    [3, 43, 44, 42, 45, 42, 42, 44, 44, 43, 43, 3, 0],
-    [3, 43, 44, 42, 42, 42, 45, 44, 43, 43, 43, 3, 0],
-    [0, 3, 43, 44, 44, 42, 44, 43, 43, 3, 0, 0, 0],
-    [0, 0, 3, 43, 43, 43, 43, 3, 0, 0, 0, 0, 0],
-  ],
-  r: 9,
-};
+const ASTEROIDS = [
+  {
+    rows: [
+      [0, 0, 0, 0, 3, 41, 41, 42, 3, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 3, 41, 42, 42, 42, 41, 42, 3, 0, 0, 0, 0, 0],
+      [0, 0, 3, 41, 42, 43, 42, 42, 42, 41, 41, 3, 0, 0, 0, 0],
+      [0, 3, 41, 42, 40, 40, 42, 43, 42, 42, 42, 41, 3, 0, 0, 0],
+      [3, 41, 42, 40, 40, 42, 42, 42, 40, 42, 41, 41, 3, 0, 0, 0],
+      [3, 41, 42, 42, 42, 43, 42, 42, 42, 41, 42, 3, 0, 0, 0, 0],
+      [0, 3, 41, 42, 43, 42, 42, 41, 41, 3, 0, 0, 0, 0, 0, 0],
+      [0, 0, 3, 41, 41, 42, 41, 3, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 3, 3, 41, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    ],
+    r: 11,
+  },
+  {
+    rows: [
+      [0, 0, 3, 41, 42, 41, 3, 0, 0, 0, 0, 0, 0, 0],
+      [0, 3, 41, 42, 43, 42, 42, 41, 3, 0, 0, 0, 0, 0],
+      [3, 41, 42, 40, 42, 42, 43, 42, 41, 3, 0, 0, 0, 0],
+      [3, 42, 42, 42, 43, 40, 42, 42, 42, 41, 3, 0, 0, 0],
+      [0, 3, 41, 42, 42, 42, 41, 41, 3, 0, 0, 0, 0, 0],
+      [0, 0, 3, 41, 41, 42, 3, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0],
+    ],
+    r: 9,
+  },
+];
 
 const COMET_HEAD = {
   rows: [
-    [0, 0, 0, 3, 3, 9, 3, 0, 0],
-    [0, 0, 3, 9, 8, 8, 9, 3, 0],
-    [0, 3, 9, 8, 7, 8, 8, 9, 3],
-    [0, 3, 9, 8, 7, 7, 8, 9, 3],
-    [0, 0, 3, 9, 8, 8, 9, 3, 0],
+    [0, 0, 0, 3, 3, 19, 3, 0, 0],
+    [0, 0, 3, 19, 18, 18, 19, 3, 0],
+    [0, 3, 19, 18, 23, 18, 18, 19, 3],
+    [0, 3, 19, 18, 23, 23, 18, 19, 3],
+    [0, 0, 3, 19, 18, 18, 19, 3, 0],
     [0, 0, 0, 3, 3, 3, 3, 0, 0],
   ],
-  r: 7,
+  r: 8,
 };
 
 const STAR_CORE = {
   rows: [
-    [0, 0, 0, 0, 23, 0, 0, 0, 0],
-    [0, 0, 0, 23, 22, 23, 0, 0, 0],
-    [0, 0, 23, 22, 10, 22, 23, 0, 0],
-    [0, 23, 22, 10, 15, 10, 22, 23, 0],
-    [23, 22, 10, 15, 10, 15, 10, 22, 23],
-    [0, 23, 22, 10, 15, 10, 22, 23, 0],
-    [0, 0, 23, 22, 10, 22, 23, 0, 0],
-    [0, 0, 0, 23, 22, 23, 0, 0, 0],
-    [0, 0, 0, 0, 23, 0, 0, 0, 0],
+    [0, 0, 0, 0, 19, 0, 0, 0, 0],
+    [0, 0, 0, 19, 18, 19, 0, 0, 0],
+    [0, 0, 19, 18, 23, 18, 19, 0, 0],
+    [0, 19, 18, 23, 11, 23, 18, 19, 0],
+    [19, 18, 23, 11, 23, 11, 23, 18, 19],
+    [0, 19, 18, 23, 11, 23, 18, 19, 0],
+    [0, 0, 19, 18, 23, 18, 19, 0, 0],
+    [0, 0, 0, 19, 18, 19, 0, 0, 0],
+    [0, 0, 0, 0, 19, 0, 0, 0, 0],
   ],
-  r: 8,
+  r: 9,
 };
 
 function blit(r, spr, ox, oy) {
@@ -49,20 +65,20 @@ function blit(r, spr, ox, oy) {
   }
 }
 
-export const HAZARD_META = {
-  asteroid: ASTEROID,
-  comet: COMET_HEAD,
-  star: STAR_CORE,
-  planet: { r: 13 },
-};
+export function hazardRadius(type) {
+  if (type === 'planet') return 14;
+  if (type === 'asteroid') return 10;
+  if (type === 'comet') return 8;
+  if (type === 'star') return 9;
+  return 8;
+}
 
 export function drawHazard(r, h, t) {
   const x = h.x | 0;
   const y = h.y | 0;
   if (h.type === 'asteroid') {
-    const ox = x - 6;
-    const oy = y - 3;
-    blit(r, ASTEROID, ox, oy);
+    const spr = ASTEROIDS[h.variant % ASTEROIDS.length];
+    blit(r, spr, x - 7, y - 4);
     return;
   }
   if (h.type === 'comet') {
@@ -70,74 +86,63 @@ export function drawHazard(r, h, t) {
     const oy = y - 2;
     blit(r, COMET_HEAD, ox, oy);
     const ph = h.tailPhase;
-    const tail = [
-      [15, 14, 13, 12, 11],
-      [14, 13, 12, 11, 10],
-      [13, 12, 11, 10, 9],
-    ];
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 5; i++) {
-        const wob = (Math.sin(ph + i * 0.7 + row) * 1.5) | 0;
-        const tx = ox - 4 - i * 4;
-        const ty = oy + 2 + row + wob;
-        const c = tail[row][i];
-        r.px(tx, ty, c);
-        if (i < 4) r.px(tx - 1, ty + 1, c - 2 > 7 ? c - 2 : 8);
-      }
+    for (let i = 0; i < 8; i++) {
+      const wob = ((Math.sin(ph + i * 0.9) * 2.2) | 0) + (i % 3) - 1;
+      const tx = ox - 3 - i * 3 - (i % 2);
+      const ty = oy + 2 + wob;
+      const c = i < 2 ? 19 : i < 4 ? 18 : i < 6 ? 16 : 14;
+      r.px(tx, ty, c);
+      r.px(tx, ty + 1, c - 1 > 12 ? c - 1 : 13);
+      if (i % 2 === 0) r.px(tx - 1, ty + (i % 3), 14);
     }
     return;
   }
   if (h.type === 'star') {
     const pulse = 0.5 + 0.5 * Math.sin(t * 5 + h.phase);
-    const ox = x - 4;
-    const oy = y - 4;
-    if (pulse > 0.65) {
-      for (let i = -5; i <= 5; i++) {
-        r.px(x + i, y, 23);
-        r.px(x, y + i, 23);
+    if (pulse > 0.55) {
+      for (let i = -6; i <= 6; i++) {
+        if (i && Math.abs(i) > 2) {
+          r.px(x + i, y, 19);
+          r.px(x, y + i, 19);
+        }
       }
-      r.px(x - 4, y - 4, 22);
-      r.px(x + 4, y - 4, 22);
-      r.px(x - 4, y + 4, 22);
-      r.px(x + 4, y + 4, 22);
-    } else if (pulse > 0.35) {
-      r.px(x - 3, y, 22);
-      r.px(x + 3, y, 22);
-      r.px(x, y - 3, 22);
-      r.px(x, y + 3, 22);
+      r.px(x - 5, y - 5, 18);
+      r.px(x + 5, y - 5, 18);
+      r.px(x - 5, y + 5, 18);
+      r.px(x + 5, y + 5, 18);
     }
-    blit(r, STAR_CORE, ox, oy);
+    blit(r, STAR_CORE, x - 4, y - 4);
     return;
   }
-  if (h.type === 'planet') {
-    drawPlanetHazard(r, x, y, h.bandPhase || 0);
-  }
+  if (h.type === 'planet') drawPlanetHazard(r, x, y, h.bandPhase || 0, h.variant || 0);
 }
 
-function drawPlanetHazard(r, cx, cy, band) {
-  const R = 13;
-  const hues = [31, 32, 33, 34];
+function drawPlanetHazard(r, cx, cy, band, variant) {
+  const R = 14;
+  const base = [29, 25, 15, 38][variant % 4];
   for (let dy = -R; dy <= R; dy++) {
     for (let dx = -R; dx <= R; dx++) {
       const d2 = dx * dx + dy * dy;
       if (d2 > R * R) continue;
-      const rim = d2 > (R - 2) * (R - 2);
-      const bandIdx = ((dy + band) / 3) | 0;
-      let c = hues[((bandIdx % 3) + 3) % 4];
-      if (dx + dy > 5) c = hues[1];
-      if (dx + dy < -4) c = hues[0];
-      if ((dx + dy * 2) % 4 === 0 && !rim) c = hues[2];
-      if (rim && dx > 0) c = 36;
-      if (rim) c = dx > 2 ? 36 : hues[3];
+      const atm = d2 > (R - 1) * (R - 1);
+      if (atm) {
+        r.px(cx + dx, cy + dy, 32);
+        continue;
+      }
+      let c = base;
+      const bandRow = ((dy + (band | 0)) / 3) | 0;
+      if ((bandRow & 1) === 0) c = base + 1;
+      if ((dx + dy * 2) % 5 === 0) c = base + 2;
+      /* shade from light top-right */
+      if (dx + dy > 6) c = Math.min(base + 2, c + 1);
+      if (dx < -5) c = Math.max(base - 1, 12);
+      /* surface blotch */
+      if (dx * dx + (dy - 2) * (dy - 2) < 9 && (dx + dy) % 2 === 0) c = base - 1;
       r.px(cx + dx, cy + dy, c);
     }
   }
-  r.px(cx + 4, cy - 3, 10);
-  r.px(cx + 5, cy - 3, 10);
-}
-
-export function hazardRadius(type) {
-  if (type === 'planet') return 13;
-  const m = HAZARD_META[type];
-  return m?.r ?? 8;
+  /* rim highlight */
+  r.px(cx + 6, cy - 5, 35);
+  r.px(cx + 7, cy - 4, 34);
+  r.px(cx + 5, cy - 6, 34);
 }

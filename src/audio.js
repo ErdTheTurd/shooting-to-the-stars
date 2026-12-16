@@ -26,9 +26,9 @@ function tone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
   o.stop(t0 + dur + 0.02);
 }
 
-function noise(dur, vol = 0.06) {
+function noise(dur, vol = 0.06, hp = 800) {
   const c = ac();
-  const buflen = c.sampleRate * dur;
+  const buflen = (c.sampleRate * dur) | 0;
   const buf = c.createBuffer(1, buflen, c.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < buflen; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / buflen);
@@ -39,7 +39,7 @@ function noise(dur, vol = 0.06) {
   g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
   const f = c.createBiquadFilter();
   f.type = 'highpass';
-  f.frequency.value = 800;
+  f.frequency.value = hp;
   src.connect(f);
   f.connect(g);
   g.connect(c.destination);
@@ -48,29 +48,31 @@ function noise(dur, vol = 0.06) {
 
 export const sfx = {
   thrust() {
-    tone(90 + Math.random() * 30, 0.05, 'triangle', 0.03);
+    tone(80 + Math.random() * 25, 0.04, 'triangle', 0.025);
   },
   nearMiss() {
-    tone(520, 0.08, 'square', 0.06, 180);
-    tone(780, 0.06, 'square', 0.04);
+    noise(0.12, 0.07, 1200);
+    tone(480, 0.1, 'sawtooth', 0.05, 220);
+    tone(720, 0.07, 'square', 0.035, -100);
   },
   hit() {
-    noise(0.35, 0.12);
-    tone(120, 0.4, 'sawtooth', 0.1, -80);
+    noise(0.4, 0.14, 400);
+    tone(90, 0.45, 'sawtooth', 0.12, -70);
+    tone(55, 0.3, 'triangle', 0.08, -20);
   },
   legComplete() {
-    [523, 659, 784, 1047].forEach((f, i) => {
-      setTimeout(() => tone(f, 0.15, 'square', 0.07), i * 90);
+    [392, 494, 587, 784].forEach((f, i) => {
+      setTimeout(() => tone(f, 0.14, 'square', 0.06), i * 85);
     });
   },
   ui() {
-    tone(440, 0.04, 'square', 0.05);
+    tone(360, 0.035, 'square', 0.04);
   },
   select() {
-    tone(330, 0.06, 'square', 0.05, 120);
+    tone(280, 0.05, 'square', 0.045, 140);
   },
   start() {
-    tone(220, 0.1, 'square', 0.06);
-    setTimeout(() => tone(440, 0.15, 'square', 0.07), 80);
+    tone(196, 0.09, 'square', 0.055);
+    setTimeout(() => tone(392, 0.14, 'square', 0.06), 70);
   },
 };
