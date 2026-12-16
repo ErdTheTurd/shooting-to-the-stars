@@ -168,5 +168,8 @@ if (import.meta.env.DEV) {
         legScore = gameplay.totalScore;
       }
     },
+    invuln(on = true) {
+      if (gameplay) gameplay._debugInvuln = on;
+    },
   };
 }
