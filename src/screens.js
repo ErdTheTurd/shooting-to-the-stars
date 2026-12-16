@@ -1,7 +1,7 @@
 import { GW, GH } from './renderer.js';
 import { drawText, drawTextCentered, drawDisplayCentered } from './font.js';
 import {
-  drawPilotPortrait,
+  drawPilotFull,
   drawShipScaled,
   OPTION_NAMES,
 } from './sprites.js';
@@ -82,68 +82,66 @@ export class CreatorScreen {
 
     drawDisplayCentered(r, 'PILOT BAY', 6, 11, 2);
 
-    /* hangar bay window left — pilot standing */
-    drawPanelFrame(r, 8, 26, 140, 120);
-    r.rect(12, 42, 132, 98, 0);
-    /* back wall dither */
-    for (let yy = 44; yy < 136; yy++) {
-      for (let xx = 14; xx < 140; xx++) {
+    /* hangar bay — pilot standing native ~48x64 */
+    drawPanelFrame(r, 8, 24, 120, 140);
+    r.rect(12, 38, 112, 120, 0);
+    for (let yy = 40; yy < 154; yy++) {
+      for (let xx = 14; xx < 120; xx++) {
         if ((xx + yy * 3) % 11 === 0) r.px(xx, yy, 2);
       }
     }
-    drawText(r, 'CREW', 14, 30, 8);
-    drawPilotPortrait(r, this.pilot, 78, 86, 4);
-    /* floor shadow under pilot */
-    r.rect(58, 132, 40, 3, 2);
-    r.rect(62, 133, 32, 1, 3);
+    drawText(r, 'CREW', 14, 28, 8);
+    const t = performance.now() * 0.001;
+    drawPilotFull(r, this.pilot, 40, 48, t);
+    r.rect(52, 152, 40, 3, 2);
+    r.rect(56, 153, 32, 1, 3);
 
-    /* ship on pad */
-    drawPanelFrame(r, 160, 26, 216, 64);
-    r.rect(164, 40, 208, 46, 0);
-    drawText(r, 'PAD A', 166, 30, 8);
-    /* pad markings */
-    r.rect(180, 78, 160, 4, 3);
-    r.rect(190, 76, 12, 2, 18);
-    r.rect(318, 76, 12, 2, 18);
+    /* ship on pad — 2x of ~38px hull */
+    drawPanelFrame(r, 136, 24, 240, 72);
+    r.rect(140, 38, 232, 52, 0);
+    drawText(r, 'PAD A', 144, 28, 8);
+    r.rect(160, 82, 180, 4, 3);
+    r.rect(170, 80, 14, 2, 18);
+    r.rect(310, 80, 14, 2, 18);
     const thrust = (performance.now() / 100) | 0;
-    drawShipScaled(r, this.pilot, 188, 40, thrust % 3, 2);
+    drawShipScaled(r, this.pilot, 190, 42, thrust % 3, 2);
 
     /* option list on a clipboard panel */
-    drawPanelFrame(r, 160, 96, 140, 96);
-    let y = 102;
+    drawPanelFrame(r, 136, 102, 140, 90);
+    let y = 108;
     for (let i = 0; i < CREATOR_FIELDS.length; i++) {
       const f = CREATOR_FIELDS[i];
       const sel = i === this.field;
       const val = this.pilot[f.key];
       const col = sel ? 21 : 7;
       const optName = f.names[val] ?? '?';
-      if (sel) r.rect(164, y - 1, 132, 9, 2);
-      drawText(r, sel ? '>' : ' ', 166, y, 21);
-      drawText(r, f.label, 178, y, col);
-      drawText(r, optName, 230, y, sel ? 27 : 9);
+      if (sel) r.rect(140, y - 1, 132, 9, 2);
+      drawText(r, sel ? '>' : ' ', 142, y, 21);
+      drawText(r, f.label, 154, y, col);
+      drawText(r, optName, 206, y, sel ? 27 : 9);
       y += 10;
     }
     const nameSel = this.field === CREATOR_FIELDS.length;
-    if (nameSel) r.rect(164, y, 132, 9, 2);
-    drawText(r, 'NAME', 166, y + 1, nameSel ? 21 : 7);
+    if (nameSel) r.rect(140, y, 132, 9, 2);
+    drawText(r, 'NAME', 142, y + 1, nameSel ? 21 : 7);
     const nm = this.pilot.name.toUpperCase().slice(0, 10);
     drawText(
       r,
       nm + (nameSel && (Date.now() / 400) % 1 > 0.5 ? '_' : ''),
-      208,
+      184,
       y + 1,
       10,
     );
 
     /* controls plaque */
-    drawPanelFrame(r, 308, 96, 68, 96);
-    drawText(r, 'KEYS', 316, 102, 8);
-    drawText(r, 'UP DN', 316, 116, 9);
-    drawText(r, 'SELECT', 316, 126, 6);
-    drawText(r, 'LT RT', 316, 140, 9);
-    drawText(r, 'CHANGE', 316, 150, 6);
-    drawText(r, 'ENTER', 316, 164, 19);
-    drawText(r, 'LAUNCH', 316, 174, 6);
+    drawPanelFrame(r, 286, 102, 90, 90);
+    drawText(r, 'KEYS', 294, 108, 8);
+    drawText(r, 'UP DN', 294, 122, 9);
+    drawText(r, 'SELECT', 294, 132, 6);
+    drawText(r, 'LT RT', 294, 146, 9);
+    drawText(r, 'CHANGE', 294, 156, 6);
+    drawText(r, 'ENTER', 294, 168, 19);
+    drawText(r, 'LAUNCH', 294, 178, 6);
 
     if (this.field === CREATOR_FIELDS.length) this.nameEdit = true;
   }

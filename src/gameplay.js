@@ -1,14 +1,14 @@
 import { GW, GH } from './renderer.js';
-import { drawShip, drawPilotPortrait, SHIP_H } from './sprites.js';
-import { legDistance, destinationName } from './destinations.js';
+import { drawShip, drawHudBust, SHIP_H } from './sprites.js';
+import { legDistance, destinationShort } from './destinations.js';
 import { Starfield } from './stars.js';
 import { sfx } from './audio.js';
 import { drawText } from './font.js';
 import { drawHazard, hazardRadius } from './hazards-draw.js';
 import { Particles } from './particles.js';
 
-const SHIP_X = 58;
-const SHIP_R = 11;
+const SHIP_X = 62;
+const SHIP_R = 12;
 
 export class Gameplay {
   constructor(pilot) {
@@ -46,14 +46,15 @@ export class Gameplay {
   }
 
   seedInitialHazards() {
-    const types = ['asteroid', 'asteroid', 'comet', 'star', 'planet'];
+    const types = ['asteroid', 'comet', 'star', 'planet', 'asteroid'];
+    const ys = [48, 160, 90, 140, 70];
     for (let i = 0; i < 5; i++) {
       const type = types[i % types.length];
       this.hazards.push({
         type,
-        x: 150 + i * 44 + (i * 7) % 18,
-        y: 40 + (i * 33) % (GH - 80),
-        vx: (48 + (i * 11) % 28) * (1 + this.leg * 0.2),
+        x: 170 + i * 48,
+        y: ys[i],
+        vx: (40 + (i * 9) % 20) * (1 + this.leg * 0.15),
         r: hazardRadius(type),
         tailPhase: i * 1.2,
         phase: i * 0.8,
@@ -123,7 +124,7 @@ export class Gameplay {
       const dy = this.shipY - h.y;
       const dist = Math.hypot(dx, dy);
       const hitDist = SHIP_R + h.r - 3;
-      if (dist < hitDist) {
+      if (dist < hitDist && !this._debugInvuln) {
         this.die();
         break;
       }
@@ -181,32 +182,41 @@ export class Gameplay {
   }
 
   drawCockpitHud(r, prog) {
-    /* instrument strip */
-    r.rect(0, 0, GW, 26, 2);
-    r.rect(0, 1, GW, 24, 1);
-    for (let x = 0; x < GW; x += 3) {
-      if ((x / 3) % 5 === 0) r.px(x, 25, 3);
+    /* instrument strip with panel texture */
+    r.rect(0, 0, GW, 28, 2);
+    r.rect(0, 1, GW, 26, 1);
+    for (let x = 0; x < GW; x++) {
+      if ((x % 7) === 0) r.px(x, 1, 3);
+      if ((x % 11) === 3) r.px(x, 26, 3);
+      if ((x + 2) % 9 === 0) r.px(x, 14, 2);
     }
-    /* rivets */
-    r.px(4, 4, 8);
-    r.px(GW - 5, 4, 8);
+    /* rivets + screws */
+    for (let x = 8; x < GW; x += 48) {
+      r.px(x, 3, 8);
+      r.px(x + 1, 3, 8);
+      r.px(x, 24, 8);
+    }
+    /* portrait bezel */
+    r.rect(3, 3, 24, 22, 3);
+    r.rect(4, 4, 22, 20, 0);
+    drawHudBust(r, this.pilot, 5, 5, false);
 
-    r.rect(4, 4, 36, 18, 0);
-    drawPilotPortrait(r, this.pilot, 22, 13, 1);
+    drawText(r, this.pilot.name.slice(0, 8), 30, 5, 9, 1);
 
-    drawText(r, this.pilot.name.slice(0, 8), 44, 4, 9, 1);
-
-    const barW = 150;
-    r.rect(110, 5, barW, 7, 3);
-    r.rect(111, 6, ((barW - 2) * prog) | 0, 5, 26);
-    drawText(r, destinationName(this.leg).slice(0, 12), 112, 15, 8, 1);
+    const barW = 160;
+    r.rect(100, 5, barW, 8, 3);
+    r.rect(101, 6, ((barW - 2) * prog) | 0, 6, 26);
+    /* hash marks on bar */
+    for (let i = 1; i < 4; i++) r.px(100 + ((barW * i) / 4) | 0, 5, 8);
+    drawText(r, destinationShort(this.leg), 102, 16, 8, 1);
 
     drawText(r, `SCR ${this.totalScore | 0}`, GW - 78, 5, 10, 1);
-    drawText(r, `LEG ${this.leg + 1}`, GW - 48, 15, 7, 1);
+    drawText(r, `LEG ${this.leg + 1}`, GW - 48, 16, 7, 1);
 
     /* bottom keel strip */
     r.rect(0, GH - 8, GW, 8, 2);
     r.rect(0, GH - 7, GW, 6, 1);
+    for (let x = 0; x < GW; x += 5) r.px(x, GH - 4, 3);
   }
 
   draw(r, t) {
