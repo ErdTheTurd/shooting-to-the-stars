@@ -9,6 +9,13 @@ import { Starfield } from './stars.js';
 import { sfx } from './audio.js';
 import { defaultPilot, loadPilot, savePilot, loadBest, saveBest } from './storage.js';
 import { destinationName } from './destinations.js';
+import {
+  DIFF_LEVELS,
+  SLIDER,
+  knobsX,
+  diffLabel,
+  loadDiffIndex,
+} from './difficulty.js';
 
 const starBg = new Starfield();
 
@@ -44,18 +51,46 @@ function drawHangarFloor(r) {
   }
 }
 
-export function drawTitle(r, t, blink, fade = 1) {
+export function drawDifficultySlider(r, diffIndex) {
+  const p = SLIDER;
+  drawPanelFrame(r, p.panelX, p.panelY, p.panelW, p.panelH);
+  drawText(r, 'DIFFICULTY', p.panelX + 8, p.panelY + 4, 8);
+  const label = DIFF_LEVELS[diffIndex].id;
+  drawText(r, label, p.panelX + p.panelW - 8 - label.length * 6, p.panelY + 4, 21);
+
+  /* track */
+  r.rect(p.trackX, p.trackY, p.trackW, p.trackH, 3);
+  r.rect(p.trackX + 1, p.trackY + 1, p.trackW - 2, p.trackH - 2, 2);
+  /* notches */
+  const n = DIFF_LEVELS.length - 1;
+  for (let i = 0; i <= n; i++) {
+    const nx = (p.trackX + (i / n) * (p.trackW - 2)) | 0;
+    r.rect(nx, p.trackY - 2, 2, p.trackH + 4, 8);
+  }
+  /* knob */
+  const kx = knobsX(diffIndex);
+  const ky = p.trackY - 3;
+  r.rect(kx, ky, p.knobW, p.knobH, 12);
+  r.rect(kx + 1, ky + 1, p.knobW - 2, p.knobH - 2, 18);
+  r.px(kx + 2, ky + 2, 19);
+  r.px(kx + p.knobW - 3, ky + 2, 19);
+}
+
+export function drawTitle(r, t, blink, fade = 1, diffIndex = loadDiffIndex()) {
   starBg.update(0.25, t);
   starBg.draw(r);
   drawHangarFloor(r);
   /* title plaque */
-  drawPanelFrame(r, 48, 28, 288, 72);
-  drawDisplayCentered(r, 'SHOOTING', 36, 18, 2);
-  drawDisplayCentered(r, 'TO THE STARS', 54, 11, 2);
-  if (blink && fade > 0.6) drawTextCentered(r, 'PRESS ENTER', 118, 19, 1);
-  const best = loadBest();
-  if (best > 0) drawTextCentered(r, `BEST ${best}`, 148, 8, 1);
-  drawTextCentered(r, 'MOVE WITH ARROWS OR WASD', 188, 6, 1);
+  drawPanelFrame(r, 48, 22, 288, 64);
+  drawDisplayCentered(r, 'SHOOTING', 28, 18, 2);
+  drawDisplayCentered(r, 'TO THE STARS', 46, 11, 2);
+  if (blink && fade > 0.6) drawTextCentered(r, 'PRESS ENTER', 96, 19, 1);
+  const best = loadBest(diffLabel(diffIndex));
+  if (best > 0) drawTextCentered(r, `BEST ${best}`, 110, 8, 1);
+
+  drawDifficultySlider(r, diffIndex);
+  drawTextCentered(r, 'LEFT RIGHT OR DRAG SLIDER', 172, 6, 1);
+  drawTextCentered(r, 'ARROWS WASD OR DRAG SHIP', 188, 6, 1);
   drawTextCentered(r, 'DRAG TO STEER', 198, 6, 1);
 }
 
@@ -204,7 +239,7 @@ export function drawLegComplete(r, leg, score, anim = 1) {
   drawTextCentered(r, 'ENTER NEXT LEG', 160, 9, 1);
 }
 
-export function drawGameOver(r, score, leg) {
+export function drawGameOver(r, score, leg, diffId = diffLabel()) {
   starBg.update(0.12, performance.now() * 0.001);
   starBg.draw(r);
 
@@ -247,8 +282,9 @@ export function drawGameOver(r, score, leg) {
   drawTextCentered(r, 'GAME OVER', 72, 10, 1);
   drawTextCentered(r, `SCORE ${score}`, 100, 21, 1);
   drawTextCentered(r, `LEGS ${leg + 1}`, 116, 8, 1);
-  const best = saveBest(score);
-  drawTextCentered(r, `BEST ${best}`, 132, 27, 1);
+  drawTextCentered(r, diffId, 128, 7, 1);
+  const best = saveBest(score, diffId);
+  drawTextCentered(r, `BEST ${best}`, 142, 27, 1);
   drawTextCentered(r, 'ENTER RESTART', 168, 9, 1);
   drawText(r, 'C CREATOR', 40, 190, 6);
   drawText(r, 'ESC TITLE', 280, 190, 6);

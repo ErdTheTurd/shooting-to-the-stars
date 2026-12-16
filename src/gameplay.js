@@ -6,13 +6,16 @@ import { sfx } from './audio.js';
 import { drawText } from './font.js';
 import { drawHazard, hazardRadius } from './hazards-draw.js';
 import { Particles } from './particles.js';
+import { getDiff, loadDiffIndex } from './difficulty.js';
 
 const SHIP_X = 62;
 const SHIP_R = 12;
 
 export class Gameplay {
-  constructor(pilot) {
+  constructor(pilot, diffIndex = loadDiffIndex()) {
     this.pilot = pilot;
+    this.diffIndex = diffIndex;
+    this.diff = getDiff(diffIndex);
     this.particles = new Particles();
     this.resetRun();
   }
@@ -25,10 +28,11 @@ export class Gameplay {
   }
 
   startLeg() {
+    const d = this.diff;
     this.progress = 0;
-    this.dist = legDistance(this.leg);
-    this.speed = 1.6 + this.leg * 0.12;
-    this.spawnT = 0;
+    this.dist = legDistance(this.leg) * d.leg;
+    this.speed = (1.6 + this.leg * 0.12) * d.speed;
+    this.spawnT = 0.6;
     this.hazards = [];
     this.shipY = GH / 2;
     this.shipVY = 0;
@@ -46,15 +50,17 @@ export class Gameplay {
   }
 
   seedInitialHazards() {
-    const types = ['asteroid', 'comet', 'star', 'planet', 'asteroid'];
-    const ys = [48, 160, 90, 140, 70];
-    for (let i = 0; i < 5; i++) {
+    const d = this.diff;
+    const types = ['asteroid', 'comet', 'star', 'planet', 'asteroid', 'comet'];
+    const ys = [48, 160, 90, 140, 70, 120];
+    const count = Math.min(d.seed, types.length);
+    for (let i = 0; i < count; i++) {
       const type = types[i % types.length];
       this.hazards.push({
         type,
-        x: 170 + i * 48,
+        x: 180 + i * 52,
         y: ys[i],
-        vx: (40 + (i * 9) % 20) * (1 + this.leg * 0.15),
+        vx: (40 + (i * 9) % 20) * d.speed * (1 + this.leg * 0.12),
         r: hazardRadius(type),
         tailPhase: i * 1.2,
         phase: i * 0.8,
@@ -104,11 +110,12 @@ export class Gameplay {
     this.totalScore += (this.speed * dt * 2) | 0;
     this.starfield.update(this.speed, performance.now() * 0.001);
 
-    const difficulty = 1 + this.leg * 0.35;
+    const d = this.diff;
+    const legScale = 1 + this.leg * d.ramp;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
-      this.spawnHazard(difficulty);
-      this.spawnT = 0.32 / difficulty + Math.random() * 0.4;
+      this.spawnHazard(legScale);
+      this.spawnT = (0.32 / legScale) / d.spawn + Math.random() * (0.55 / d.spawn);
     }
 
     for (const h of this.hazards) {
@@ -123,7 +130,7 @@ export class Gameplay {
       const dx = SHIP_X - h.x;
       const dy = this.shipY - h.y;
       const dist = Math.hypot(dx, dy);
-      const hitDist = SHIP_R + h.r - 3;
+      const hitDist = SHIP_R + h.r - 3 - d.hitPad;
       if (dist < hitDist && !this._debugInvuln) {
         this.die();
         break;
@@ -154,14 +161,15 @@ export class Gameplay {
     return 'play';
   }
 
-  spawnHazard(difficulty) {
+  spawnHazard(legScale) {
+    const d = this.diff;
     const types = ['asteroid', 'asteroid', 'comet', 'star', 'planet', 'asteroid'];
     const type = types[(Math.random() * types.length) | 0];
     this.hazards.push({
       type,
       x: GW + 24 + Math.random() * 50,
       y: 30 + Math.random() * (GH - 60),
-      vx: (58 + Math.random() * 45) * difficulty,
+      vx: (58 + Math.random() * 45) * legScale * d.speed,
       r: hazardRadius(type),
       tailPhase: Math.random() * 6,
       phase: Math.random() * 6.28,
@@ -209,6 +217,7 @@ export class Gameplay {
     /* hash marks on bar */
     for (let i = 1; i < 4; i++) r.px(100 + ((barW * i) / 4) | 0, 5, 8);
     drawText(r, destinationShort(this.leg), 102, 16, 8, 1);
+    drawText(r, this.diff.id, 160, 16, 6, 1);
 
     drawText(r, `SCR ${this.totalScore | 0}`, GW - 78, 5, 10, 1);
     drawText(r, `LEG ${this.leg + 1}`, GW - 48, 16, 7, 1);
