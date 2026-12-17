@@ -173,6 +173,7 @@ export class RoomSession {
     this._sendAt = 0;
     this._syncAt = 0;
     this._announceAt = 0;
+    this._runAt = 0;
   }
 
   get isHost() {
@@ -274,8 +275,9 @@ export class RoomSession {
   }
 
   async leave() {
-    this._gen++;
+    const gen = ++this._gen;
     await this._destroyChannel();
+    if (gen !== this._gen) return;
     this.status = 'idle';
     this.players = [];
     this.hostId = null;
@@ -311,6 +313,15 @@ export class RoomSession {
       pilot: this.pilot,
       joinedAt: this.joinedAt,
       diffIndex: this.diffIndex,
+      phase: this.run ? 'run' : 'lobby',
+      run: this.run
+        ? {
+            seed: this.run.seed >>> 0,
+            startAt: Number(this.run.startAt) || 0,
+            leg: this.run.leg | 0,
+            diffIndex: this.run.diffIndex | 0,
+          }
+        : null,
     });
     if (tracked && typeof tracked.then === 'function') tracked.catch(() => {});
   }
@@ -337,12 +348,15 @@ export class RoomSession {
       const meta = Array.isArray(metas) ? metas[0] : metas;
       if (!meta) continue;
       const pilot = clampPilot(meta.pilot || { name: meta.name });
+      const run = this._runFrom(meta.run);
       list.push({
         id: String(meta.id || key),
         name: pilot.name,
         pilot,
         joinedAt: Number(meta.joinedAt) || 0,
         diffIndex: clampDiffIndex(meta.diffIndex ?? this.diffIndex),
+        phase: meta.phase === 'run' && run ? 'run' : 'lobby',
+        run,
       });
     }
     list.sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -363,6 +377,42 @@ export class RoomSession {
     for (const id of [...this.remotes.keys()]) {
       if (!list.some((p) => p.id === id) && id !== this.selfId) this.remotes.delete(id);
     }
+    this._reconcileHostPhase();
+  }
+
+  _runFrom(raw) {
+    if (!raw || typeof raw !== 'object' || !Number.isFinite(Number(raw.seed))) return null;
+    return {
+      seed: raw.seed >>> 0,
+      startAt: Number(raw.startAt) || 0,
+      leg: raw.leg | 0,
+      diffIndex: clampDiffIndex(raw.diffIndex),
+    };
+  }
+
+  _runKey(run) {
+    if (!run) return '';
+    return `${run.seed >>> 0}:${Number(run.startAt) || 0}:${run.leg | 0}`;
+  }
+
+  _fromHost(p) {
+    if (!p || !this.hostId || p.from !== this.hostId) return false;
+    return this.players.some((pl) => pl.id === this.hostId);
+  }
+
+  _reconcileHostPhase() {
+    if (this.isHost || !this.hostId) return;
+    const host = this.players.find((p) => p.id === this.hostId);
+    if (!host) return;
+    if (host.phase === 'lobby') {
+      if (!this.run) return;
+      if (performance.now() - this._runAt < 2000) return;
+      this.run = null;
+      this.remotes.clear();
+      this.onLobby?.();
+      return;
+    }
+    if (host.phase === 'run' && host.run) this._onStart({ ...host.run, from: host.id });
   }
 
   setDiff(i) {
@@ -376,8 +426,7 @@ export class RoomSession {
   }
 
   _onDiff(p) {
-    if (!p || this.run) return;
-    if (this.hostId && p.from !== this.hostId) return;
+    if (!p || this.run || !this._fromHost(p)) return;
     this.diffIndex = clampDiffIndex(p.diffIndex);
   }
 
@@ -393,10 +442,13 @@ export class RoomSession {
       leg: 0,
     };
     this.run = msg;
-    this._applied = `${msg.seed}:${msg.startAt}:${msg.leg}`;
+    this.remotes.clear();
+    this._applied = this._runKey(msg);
+    this._runAt = performance.now();
     this._announceAt = performance.now();
     this._syncAt = 0;
     this._send('start', msg);
+    this._track();
     return msg;
   }
 
@@ -405,24 +457,33 @@ export class RoomSession {
     const now = performance.now();
     if (now - this._announceAt < 2000) return;
     this._announceAt = now;
+    this.run = { ...this.run, from: this.selfId };
     this._send('start', this.run);
   }
 
   _onStart(p) {
-    if (!p || p.from === this.selfId) return;
-    if (this.hostId && p.from !== this.hostId) return;
-    const key = `${p.seed}:${p.startAt}:${p.leg | 0}`;
-    if (this._applied === key) return;
-    this._applied = key;
-    this.run = {
-      from: p.from,
+    if (!p || p.from === this.selfId || !this._fromHost(p)) return;
+    const next = {
+      from: this.hostId,
       seed: p.seed >>> 0,
       diffIndex: clampDiffIndex(p.diffIndex),
       startAt: Number(p.startAt) || Date.now(),
       leg: p.leg | 0,
     };
-    this.diffIndex = this.run.diffIndex;
-    this.onStart?.(this.run);
+    const key = this._runKey(next);
+    if (!key || this._applied === key) return;
+    const prevRun = this.run;
+    const prevDiff = this.diffIndex;
+    this.run = next;
+    this.diffIndex = next.diffIndex;
+    if (this.onStart && this.onStart(next) === false) {
+      this.run = prevRun;
+      this.diffIndex = prevDiff;
+      return;
+    }
+    this._applied = key;
+    this._runAt = performance.now();
+    this.remotes.clear();
   }
 
   tickHostClock(sim) {
@@ -434,8 +495,7 @@ export class RoomSession {
   }
 
   _onClock(p) {
-    if (!p || this.isHost) return;
-    if (this.hostId && p.from !== this.hostId) return;
+    if (!p || this.isHost || !this._fromHost(p)) return;
     if (!(p.sim > 0.2)) return;
     this.onClock?.(p);
   }
@@ -443,13 +503,16 @@ export class RoomSession {
   clearRun() {
     const had = this.run;
     this.run = null;
+    this.remotes.clear();
+    if (this.status === 'live') this._track();
     if (had && this.isHost) this._send('lobby', { from: this.selfId });
   }
 
   _onLobby(p) {
-    if (!p) return;
-    if (this.hostId && p.from !== this.hostId) return;
+    if (!this._fromHost(p)) return;
+    if (!this.run) return;
     this.run = null;
+    this.remotes.clear();
     this.onLobby?.();
   }
 
@@ -457,18 +520,24 @@ export class RoomSession {
     const now = performance.now();
     if (now - this._sendAt < STATE_HZ_MS) return;
     this._sendAt = now;
+    const runKey = this._runKey(this.run);
+    if (!runKey) return;
     this._send('state', {
       from: this.selfId,
       pilot: this.pilot,
       ...sample,
+      runKey,
     });
   }
 
   markPit() {
+    const runKey = this._runKey(this.run);
+    if (!runKey) return;
     this._sendAt = 0;
     this._send('state', {
       from: this.selfId,
       pilot: this.pilot,
+      runKey,
       inRun: false,
       alive: false,
       y: 108,
@@ -479,31 +548,42 @@ export class RoomSession {
       finished: false,
       score: 0,
       progress: 0,
+      thrust: 0,
     });
   }
 
   _onState(p) {
-    if (!p || p.from === this.selfId || typeof p.y !== 'number') return;
+    if (!p || p.from === this.selfId || !Number.isFinite(p.y)) return;
+    if (!this.players.some((pl) => pl.id === p.from)) return;
+    const runKey = this._runKey(this.run);
+    if (!runKey || p.runKey !== runKey) return;
+    const y = Math.max(0, Math.min(216, p.y));
+    const vy = Math.max(-400, Math.min(400, Number(p.vy) || 0));
+    const thrust = p.thrust | 0;
+    const frame = thrust === 0 || thrust === 1 || thrust === 2 ? thrust : 0;
     let remote = this.remotes.get(p.from);
     if (!remote) {
       remote = { samples: [], latest: null };
       this.remotes.set(p.from, remote);
     }
     const t = performance.now();
+    const latest = {
+      ...p,
+      y,
+      vy,
+      thrust: frame,
+      pilot: clampPilot(p.pilot),
+      t,
+    };
     if (p.inRun === false) {
-      remote.latest = { ...(remote.latest || {}), ...p, inRun: false, t };
+      remote.latest = { ...latest, inRun: false, alive: false };
       remote.samples.length = 0;
       return;
     }
-    const sample = {
-      t,
-      y: p.y,
-      vy: p.vy || 0,
-      tilt: typeof p.tilt === 'number' ? p.tilt : (p.vy || 0) / 150,
-    };
-    remote.samples.push(sample);
+    const tilt = typeof p.tilt === 'number' && Number.isFinite(p.tilt) ? Math.max(-1.5, Math.min(1.5, p.tilt)) : vy / 150;
+    remote.samples.push({ t, y, vy, tilt });
     if (remote.samples.length > 8) remote.samples.shift();
-    remote.latest = { ...p, pilot: clampPilot(p.pilot), t };
+    remote.latest = { ...latest, tilt };
   }
 
   _presence(id) {

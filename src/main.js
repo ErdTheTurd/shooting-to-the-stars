@@ -254,8 +254,9 @@ function pushState() {
 }
 
 net.onStart = (msg) => {
-  if (screen === 'title' || screen === 'creator' || screen === 'online' || screen === 'join') return;
+  if (screen === 'title' || screen === 'creator' || screen === 'online' || screen === 'join') return false;
   applyRun(msg);
+  return true;
 };
 
 net.onLobby = () => {
@@ -450,8 +451,7 @@ function loop(now) {
     });
     const others = net.players.filter((p) => p.id !== net.selfId);
     const unknown = others.length > 0 && remotes.length < others.length && gameplay.simTime < 2;
-    const anyAlive =
-      gameplay.alive || remotes.some((remote) => remote.alive || remote.stale) || unknown;
+    const anyAlive = gameplay.alive || remotes.some((remote) => remote.alive) || unknown;
     if (!anyAlive && gameplay.simTime > 0.45) wipeoutT += dt;
     else wipeoutT = 0;
     if (st === 'legComplete') finishHold += dt;
