@@ -24,7 +24,14 @@ The `dist/` folder can be served by any static host.
 
 - **Keyboard:** Arrow keys or WASD to move; Enter / Space to confirm menus
 - **Mouse / touch:** Move pointer to steer the ship during flight
-- **Title:** P to play (when a pilot is saved), E to edit pilot in the creator
+- **Title:** P to play (when a pilot is saved), E to edit pilot in the creator, M for online rooms
+- **Online:** H hosts a room, J joins a code. Host picks difficulty and launches. Esc leaves.
+
+## Multiplayer
+
+Online rooms use Supabase Realtime on project `erd-games-multiplayer`. The client only has the publishable key. Players share a room over **Broadcast** (run seed, difficulty, live ship state) and **Presence** (who is in the room). Nothing is written to a database table.
+
+Open `?room=CODE` to join that room. Single-player still runs with no network.
 
 ## GitHub Pages (enable when ready)
 
@@ -32,7 +39,7 @@ The `dist/` folder can be served by any static host.
 2. In the repository **Settings → Pages**, set source to **GitHub Actions** or deploy the `dist` folder from the `gh-pages` branch / `docs` folder as you prefer.
 3. For a Vite project, a common approach is a workflow that builds on push to `main` and uploads `dist/` (set `base` in `vite.config.js` to your repo name if using a project URL).
 
-No backend required; pilot and best score use `localStorage`.
+Pilot and best score use `localStorage`. Online play needs a network connection to Supabase Realtime; solo play does not.
 
 ## License
 

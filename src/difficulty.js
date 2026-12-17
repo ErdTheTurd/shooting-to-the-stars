@@ -58,20 +58,34 @@ export const SLIDER = {
   knobH: 12,
 };
 
-export function knobsX(index) {
+/** Same control, seated in the multiplayer lobby. */
+export const LOBBY_SLIDER = {
+  panelX: 48,
+  panelY: 150,
+  panelW: 288,
+  panelH: 36,
+  trackX: 68,
+  trackY: 170,
+  trackW: 248,
+  trackH: 6,
+  knobW: 10,
+  knobH: 12,
+};
+
+export function knobsX(index, box = SLIDER) {
   const n = DIFF_LEVELS.length - 1;
   const t = clampDiffIndex(index) / n;
-  return (SLIDER.trackX + t * (SLIDER.trackW - SLIDER.knobW)) | 0;
+  return (box.trackX + t * (box.trackW - box.knobW)) | 0;
 }
 
-export function indexFromPointerX(gx) {
+export function indexFromPointerX(gx, box = SLIDER) {
   const n = DIFF_LEVELS.length - 1;
-  const rel = (gx - SLIDER.trackX) / SLIDER.trackW;
+  const rel = (gx - box.trackX) / box.trackW;
   return clampDiffIndex(Math.round(rel * n));
 }
 
-export function pointerOnSlider(gx, gy) {
-  const p = SLIDER;
+export function pointerOnSlider(gx, gy, box = SLIDER) {
+  const p = box;
   return (
     gx >= p.panelX &&
     gx <= p.panelX + p.panelW &&

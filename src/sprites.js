@@ -144,6 +144,48 @@ export const THRUST_FRAMES = [
 export const SHIP_W = SHIP_BASE.rows[0].length;
 export const SHIP_H = SHIP_BASE.rows.length;
 
+/**
+ * Ship draw with optional SNES-style ghost dither, bank, and shield ticks.
+ * Solo flight keeps the plain drawShip path.
+ */
+export function drawShipFx(r, pilot, dx, dy, thrustFrame = 0, opts = {}) {
+  const ghost = !!opts.ghost;
+  const bank = opts.bank || 0;
+  const shield = !!opts.shield;
+  if (!ghost && !bank && !shield) {
+    drawShip(r, pilot, dx, dy, thrustFrame);
+    return;
+  }
+  const orig = r.px;
+  const midY = dy + (SHIP_H >> 1);
+  try {
+    r.px = (x, y, c) => {
+      if (ghost && (x + y * 2) % 3 === 0) return;
+      const shear = bank ? Math.round((y - midY) * bank * 0.28) : 0;
+      orig.call(r, x + shear, y, c);
+    };
+    drawShip(r, pilot, dx, dy, thrustFrame);
+  } finally {
+    r.px = orig;
+  }
+  if (shield) {
+    const x0 = dx - 1;
+    const y0 = dy - 1;
+    const x1 = dx + SHIP_W;
+    const y1 = dy + SHIP_H;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const edge = x === x0 || x === x1 || y === y0 || y === y1;
+        if (edge && ((x + y) & 1) === 0) r.px(x, y, 34);
+      }
+    }
+  }
+  if (ghost) {
+    r.px(dx + SHIP_W - 2, dy + 4, 21);
+    r.px(dx + SHIP_W - 1, dy + 5, 23);
+  }
+}
+
 export function drawShip(r, pilot, dx, dy, thrustFrame = 0) {
   const map = (c) => mapShip(c, pilot.ship, pilot.trim);
   blit(r, SHIP_BASE.rows, dx, dy, map);

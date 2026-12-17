@@ -50,7 +50,8 @@ const CLOUD_PAL = [
 ];
 
 export class Starfield {
-  constructor() {
+  constructor(rand = null) {
+    const rnd = typeof rand === 'function' ? rand : Math.random;
     this.layers = [
       { stars: [], speed: 0.1 },
       { stars: [], speed: 0.35 },
@@ -60,9 +61,9 @@ export class Starfield {
       const n = L === 0 ? 40 : L === 1 ? 55 : 32;
       for (let i = 0; i < n; i++) {
         this.layers[L].stars.push({
-          x: Math.random() * 420,
-          y: Math.random() * 216,
-          phase: Math.random() * 6.28,
+          x: rnd() * 420,
+          y: rnd() * 216,
+          phase: rnd() * 6.28,
           c: L === 0 ? [5, 6, 7][i % 3] : L === 1 ? [7, 8, 9][i % 3] : [8, 9, 10][i % 3],
           big: L === 2 && i % 5 === 0,
         });
@@ -94,31 +95,31 @@ export class Starfield {
     this.dust = [];
     for (let i = 0; i < 60; i++) {
       this.dust.push({
-        x: Math.random() * 400,
-        y: Math.random() * 216,
+        x: rnd() * 400,
+        y: rnd() * 216,
         c: [3, 4, 13, 14, 5][i % 5],
       });
     }
     this.t = 0;
   }
 
-  update(scroll, t) {
+  update(scroll, t, rand = Math.random) {
     this.t = t;
     for (let L = 0; L < 3; L++) {
       const spd = scroll * this.layers[L].speed;
       for (const s of this.layers[L].stars) {
         s.x -= spd;
         if (s.x < -4) {
-          s.x = 388 + Math.random() * 30;
-          s.y = 20 + Math.random() * 170;
+          s.x = 388 + rand() * 30;
+          s.y = 20 + rand() * 170;
         }
       }
     }
     for (const c of this.clouds) {
       c.x -= scroll * c.parallax;
       if (c.x < -80) {
-        c.x = 420 + Math.random() * 40;
-        c.y = 28 + Math.random() * 140;
+        c.x = 420 + rand() * 40;
+        c.y = 28 + rand() * 140;
       }
     }
     for (const g of this.galaxies) {
@@ -129,7 +130,7 @@ export class Starfield {
       d.x -= scroll * 0.22;
       if (d.x < -2) {
         d.x = 390;
-        d.y = Math.random() * 216;
+        d.y = rand() * 216;
       }
     }
   }
