@@ -51,8 +51,8 @@ function drawHangarFloor(r) {
   }
 }
 
-export function drawDifficultySlider(r, diffIndex) {
-  const p = SLIDER;
+export function drawDifficultySlider(r, diffIndex, box = SLIDER) {
+  const p = box;
   drawPanelFrame(r, p.panelX, p.panelY, p.panelW, p.panelH);
   drawText(r, 'DIFFICULTY', p.panelX + 8, p.panelY + 4, 8);
   const label = DIFF_LEVELS[diffIndex].id;
@@ -68,7 +68,7 @@ export function drawDifficultySlider(r, diffIndex) {
     r.rect(nx, p.trackY - 2, 2, p.trackH + 4, 8);
   }
   /* knob */
-  const kx = knobsX(diffIndex);
+  const kx = knobsX(diffIndex, p);
   const ky = p.trackY - 3;
   r.rect(kx, ky, p.knobW, p.knobH, 12);
   r.rect(kx + 1, ky + 1, p.knobW - 2, p.knobH - 2, 18);
@@ -90,8 +90,7 @@ export function drawTitle(r, t, blink, fade = 1, diffIndex = loadDiffIndex()) {
 
   drawDifficultySlider(r, diffIndex);
   drawTextCentered(r, 'LEFT RIGHT OR DRAG SLIDER', 172, 6, 1);
-  drawTextCentered(r, 'ARROWS WASD OR DRAG SHIP', 188, 6, 1);
-  drawTextCentered(r, 'DRAG TO STEER', 198, 6, 1);
+  drawTextCentered(r, 'M ONLINE    ARROWS STEER', 186, 6, 1);
 }
 
 export const CREATOR_FIELDS = [
